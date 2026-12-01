@@ -1,0 +1,140 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Debate Club AI</title>
+<style>
+  :root { color-scheme: dark; }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: #0d0b14; color: #ece9f7; font-family: Inter, system-ui, sans-serif; }
+  .wrap { max-width: 760px; margin: 0 auto; padding: 20px 16px 60px; }
+  h1 { font-size: 26px; margin: 8px 0 2px; }
+  h1 span { color: #a78bfa; }
+  .sub { color: #9a93b3; font-size: 14px; margin: 0 0 18px; }
+  .status { font-size: 13px; padding: 8px 12px; border-radius: 10px; background: #1a1626; border: 1px solid #2d2547; margin-bottom: 16px; }
+  .status .ok { color: #4ade80; } .status .bad { color: #f87171; }
+  .card { background: #171324; border: 1px solid #2d2547; border-radius: 14px; padding: 16px; margin-bottom: 16px; }
+  label { display: block; font-size: 13px; color: #b7aed6; margin-bottom: 6px; }
+  input[type=text], select { width: 100%; padding: 12px; border-radius: 10px; border: 1px solid #3b3159; background: #0f0c19; color: #ece9f7; font-size: 15px; }
+  .row { display: flex; gap: 10px; margin-top: 12px; }
+  .row select { flex: 0 0 110px; }
+  button { flex: 1; padding: 12px; border: 0; border-radius: 10px; background: #7c3aed; color: #fff; font-size: 15px; font-weight: 600; cursor: pointer; }
+  button:disabled { opacity: .5; cursor: wait; }
+  .chips { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
+  .chip { font-size: 13px; padding: 6px 10px; border-radius: 999px; background: #221c38; border: 1px solid #3b3159; color: #c9bff0; cursor: pointer; }
+  .msg { border-radius: 12px; padding: 12px 14px; margin-bottom: 10px; line-height: 1.55; font-size: 15px; white-space: pre-wrap; }
+  .msg .who { font-size: 12px; font-weight: 700; letter-spacing: .06em; display: block; margin-bottom: 4px; }
+  .msg.PRO { background: #12233d; border: 1px solid #1e3a5f; } .msg.PRO .who { color: #60a5fa; }
+  .msg.CON { background: #2d1d10; border: 1px solid #4a2f16; } .msg.CON .who { color: #fbbf24; }
+  .msg.JUDGE { background: #1d1030; border: 1px solid #5b21b6; } .msg.JUDGE .who { color: #c084fc; }
+  .verdict { font-size: 18px; font-weight: 700; text-align: center; padding: 14px; border-radius: 12px; background: #1d1030; border: 1px solid #7c3aed; margin: 14px 0; }
+  .hint { color: #8d85a8; font-size: 13px; text-align: center; }
+  .foot { color: #6d6587; font-size: 12px; text-align: center; margin-top: 28px; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>Debate Club <span>AI</span></h1>
+  <p class="sub">Dua AI berdebat, satu AI jadi juri. Semua panggilan model lewat gateway Otari.</p>
+  <div class="status" id="status">Memeriksa gateway Otari…</div>
+
+  <div class="card">
+    <label for="topic">Mosi debat</label>
+    <input type="text" id="topic" placeholder="cth: Salah lebih hebat dari Henry" maxlength="200">
+    <div class="row">
+      <select id="rounds" aria-label="Jumlah ronde">
+        <option value="2">2 ronde</option>
+        <option value="3" selected>3 ronde</option>
+        <option value="4">4 ronde</option>
+      </select>
+      <button id="start">Mulai Debat</button>
+    </div>
+    <div class="chips" id="chips"></div>
+  </div>
+
+  <div id="verdict"></div>
+  <div id="transcript"></div>
+  <p class="hint" id="hint"></p>
+  <p class="foot">Debate Club AI — Mozilla Otari Hackathon #1. Model calls routed through Otari.</p>
+</div>
+<script>
+const EXAMPLES = [
+  "Salah lebih hebat dari Henry",
+  "Mewing benar-benar mengubah bentuk rahang",
+  "AI boleh menggantikan jurnalis olahraga",
+  "Klub debat di sekolah harus wajib",
+  "Makan malam setelah jam 8 bikin gemuk"
+];
+const chips = document.getElementById("chips");
+EXAMPLES.forEach(t => {
+  const c = document.createElement("span");
+  c.className = "chip"; c.textContent = t;
+  c.onclick = () => { document.getElementById("topic").value = t; };
+  chips.appendChild(c);
+});
+
+async function refreshHealth() {
+  try {
+    const r = await fetch("/api/health");
+    const j = await r.json();
+    const el = document.getElementById("status");
+    if (j.otari && j.otari.reachable) {
+      el.innerHTML = "Gateway Otari: <span class='ok'>terhubung</span> (" + j.otari.status + ")";
+    } else {
+      el.innerHTML = "Gateway Otari: <span class='bad'>tidak terjangkau</span> — jalankan Otari dulu (lihat README).";
+    }
+  } catch (e) {
+    document.getElementById("status").innerHTML = "Gateway Otari: <span class='bad'>tidak terjangkau</span>";
+  }
+}
+refreshHealth();
+
+let timer = null, shown = 0;
+document.getElementById("start").onclick = async () => {
+  const topic = document.getElementById("topic").value.trim();
+  if (!topic) { alert("Isi dulu mosi debatnya."); return; }
+  const rounds = parseInt(document.getElementById("rounds").value, 10);
+  const btn = document.getElementById("start");
+  btn.disabled = true; btn.textContent = "Debat berjalan…";
+  document.getElementById("transcript").innerHTML = "";
+  document.getElementById("verdict").innerHTML = "";
+  document.getElementById("hint").textContent = "";
+  shown = 0;
+  const r = await fetch("/api/debates", {
+    method: "POST", headers: {"Content-Type": "application/json"},
+    body: JSON.stringify({topic, rounds})
+  });
+  const d = await r.json();
+  if (!r.ok) { alert(d.error || "Gagal memulai debat."); btn.disabled = false; btn.textContent = "Mulai Debat"; return; }
+  timer = setInterval(async () => {
+    const res = await fetch("/api/debates/" + d.id);
+    const cur = await res.json();
+    const box = document.getElementById("transcript");
+    while (shown < cur.messages.length) {
+      const m = cur.messages[shown++];
+      const div = document.createElement("div");
+      div.className = "msg " + m.role;
+      const who = m.role === "PRO" ? "PRO — Pendukung" : m.role === "CON" ? "CON — Penentang" : "JURI";
+      div.innerHTML = "<span class='who'>" + who + "</span>";
+      div.appendChild(document.createTextNode(m.text));
+      box.appendChild(div);
+      window.scrollTo(0, document.body.scrollHeight);
+    }
+    if (cur.status === "done" || cur.status === "error") {
+      clearInterval(timer);
+      btn.disabled = false; btn.textContent = "Mulai Debat";
+      if (cur.status === "done") {
+        const w = cur.winner === "PRO" ? "PRO (Pendukung)" : cur.winner === "CON" ? "CON (Penentang)" : "Seri";
+        document.getElementById("verdict").innerHTML = "<div class='verdict'>Pemenang: " + w + "</div>";
+      } else {
+        document.getElementById("hint").textContent = "Debat gagal: " + (cur.error || "kesalahan tidak diketahui") + ". Cek gateway Otari lalu coba lagi.";
+      }
+    } else {
+      document.getElementById("hint").textContent = "Juri dan pendebat sedang berpikir lewat gateway Otari… (model gratis bisa ~1 menit per giliran)";
+    }
+  }, 2000);
+};
+</script>
+</body>
+</html>
