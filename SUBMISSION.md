@@ -2,6 +2,7 @@
 
 Submit at: https://dorahacks.io/hackathon/mozilla-jam-sesh-1/build
 Deadline: 3 Dec 2026, 11:59 WIB. Team: solo (rianalb4rn / Jaegyeon).
+SUBMITTED 1 Dec ~19:38 WIB: https://dorahacks.io/build/52824 — status Under Review.
 
 ## Fields
 
@@ -9,7 +10,7 @@ Deadline: 3 Dec 2026, 11:59 WIB. Team: solo (rianalb4rn / Jaegyeon).
 - **Tagline:** Two AI debaters argue a motion, one AI judge picks the winner —
   every model call routed through the Otari gateway.
 - **GitHub repo:** https://github.com/rianalb4rn/debate-club-ai
-- **Demo video:** <PASTE VIDEO LINK HERE — screen recording per DEMO.md>
+- **Demo video:** https://www.youtube.com/watch?v=ao3G54d_1QE (Unlisted, 58 detik, channel YouTube "X Anjing" @XAnjing-y5x — dibuat 1 Des saat upload karena akun belum punya channel)
 - **Description (paste):**
   Debate Club AI is a web app where two AI personas (PRO and CON) debate any
   motion in Indonesian, then an AI judge scores both sides on Argument,
