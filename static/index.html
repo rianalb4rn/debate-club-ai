@@ -135,6 +135,20 @@ document.getElementById("start").onclick = async () => {
     }
   }, 2000);
 };
+
+// Deep link: ?topic=...&rounds=2&autostart=1 starts a debate on load
+// (used for the demo-video recording; shareable debate links in general).
+// NOTE: this must stay AFTER the #start onclick assignment above.
+const params = new URLSearchParams(location.search);
+const qTopic = params.get("topic");
+if (qTopic) {
+  document.getElementById("topic").value = qTopic;
+  const qRounds = params.get("rounds");
+  if (qRounds) document.getElementById("rounds").value = qRounds;
+  if (params.get("autostart") === "1") {
+    document.getElementById("start").click();
+  }
+}
 </script>
 </body>
 </html>

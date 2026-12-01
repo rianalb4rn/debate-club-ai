@@ -19,6 +19,7 @@ import urllib.error
 import urllib.request
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
+from urllib.parse import urlsplit
 from uuid import uuid4
 
 import debate
@@ -76,12 +77,23 @@ class Handler(BaseHTTPRequestHandler):
         self.wfile.write(body)
 
     def do_GET(self) -> None:  # noqa: N802
-        if self.path == "/":
+        # Strip any query string (e.g. /?topic=...&autostart=1) before routing.
+        path = urlsplit(self.path).path
+        if path == "/":
             self._static("index.html", "text/html")
-        elif self.path == "/api/health":
+        elif path == "/api/health":
             self._json(200, {"ok": True, "otari": gateway_health()})
-        elif self.path.startswith("/api/debates/"):
-            debate_id = self.path.split("/api/debates/")[1].split("/")[0]
+        elif path == "/api/debates":
+            with LOCK:
+                debates = [
+                    {"id": r["id"], "topic": r["topic"], "rounds": r["rounds"],
+                     "status": r["status"], "messages": len(r["messages"]),
+                     "winner": r["winner"]}
+                    for r in DEBATES.values()
+                ]
+            self._json(200, {"debates": debates})
+        elif path.startswith("/api/debates/"):
+            debate_id = path.split("/api/debates/")[1].split("/")[0]
             with LOCK:
                 record = DEBATES.get(debate_id)
             if record is None:
